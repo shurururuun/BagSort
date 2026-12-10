@@ -379,7 +379,7 @@ local function NoteRefusal(mv)
     local family = BagFamily(mv.dBag)
     local info = Container.GetContainerItemInfo(mv.sBag, mv.sSlot)
     BagSort:Printf("|cffff4040ERROR: bag %d (family %d) refused|r %s", mv.dBag,
-        family, info and info.hyperlink or ("ZZitem " .. mv.itemID))
+        family, info and info.hyperlink or ("item " .. mv.itemID))
     if mv.relocation then refused[RefusedKey(mv.itemID, mv.dBag, family)] = true end
 end
 
