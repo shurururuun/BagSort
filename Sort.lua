@@ -428,10 +428,19 @@ local function TabClaims(tab, poolPositions, bagFlags)
     local family = BagFamily(bagID)
     return function(it)
         if refused[RefusedKey(it.itemID, bagID, family)] then return false end
+        --  WoW Forever: special bags in a bank bag slot
+        if family ~= 0 and not FitsBag(it, bagID, family) then return false end
         local meta = ItemMeta(it.itemID, it.name)
         if flags ~= 0 then return FitsBankTab(it, meta, flags) end
         return not FitsBankTab(it, meta, bagFlags[poolPositions[it.index].bag])
     end
+end
+
+-- helper for tabs and bank bag slots with the same flags
+local function IsRelocSource(t, tab)
+    if t.bagID == tab.bagID then return false end
+    if t.depositFlags ~= tab.depositFlags then return true end
+    return BagFamily(tab.bagID) ~= 0 and BagFamily(t.bagID) == 0
 end
 
 -- runs once before any tab's own layout
@@ -471,7 +480,7 @@ local function PlanBankRelocate()
     -- every other tab is a candidate source, including ones already processed
     local otherBags = {}
     for _, t in ipairs(run.relocSources) do
-        if t.bagID ~= tab.bagID and t.depositFlags ~= tab.depositFlags then otherBags[#otherBags + 1] = t.bagID end
+        if IsRelocSource(t, tab) then otherBags[#otherBags + 1] = t.bagID end
     end
     if #otherBags > 0 then
         local poolPositions = Positions(otherBags)
@@ -573,7 +582,7 @@ local function PlanAll()
                 local items = Scan(destPositions)
                 local otherBags = {}
                 for _, t in ipairs(run.relocSources) do
-                    if t.bagID ~= tab.bagID and t.depositFlags ~= tab.depositFlags then
+                    if IsRelocSource(t, tab) then
                         otherBags[#otherBags + 1] = t.bagID
                     end
                 end
@@ -934,7 +943,9 @@ local function StartRun(groups, scope, bankType, relocate, onlyTabBagID)
         if onlyTabBagID then
             local only = {}
             for _, t in ipairs(relocTabs) do
-                if t.bagID == onlyTabBagID and t.depositFlags ~= 0 then only[#only + 1] = t end
+                if t.bagID == onlyTabBagID and (t.depositFlags ~= 0 or BagFamily(t.bagID) ~= 0) then
+                    only[#only + 1] = t
+                end
             end
             relocTabs = only
         end

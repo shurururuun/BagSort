@@ -966,8 +966,9 @@ local function BankTabBagIDs(prefix, count)
     return ids
 end
 
-local CHARACTER_BANK_TABS = BankTabBagIDs("CharacterBankTab_", 6)
-local ACCOUNT_BANK_TABS   = BankTabBagIDs("AccountBankTab_", 5)
+-- retail has 6 and 5, but WoW Forever 9 of each
+local CHARACTER_BANK_TABS = BankTabBagIDs("CharacterBankTab_", 9)
+local ACCOUNT_BANK_TABS   = BankTabBagIDs("AccountBankTab_", 9)
 
 local function BankTabBags(bankType)
     if BankType and bankType == BankType.Account then return ACCOUNT_BANK_TABS end
@@ -1139,21 +1140,21 @@ local function FetchBankTabs(bankType, skipBagOrder)
 end
 
 local function BuildBankGroups(bankType)
-    local db = DB()
-    local tabs = FetchBankTabs(bankType)
-
-    if not db.honorBankTabSettings then
-        local one = {}
-        for _, t in ipairs(tabs) do one[#one + 1] = t.bagID end
-        return #one > 0 and { one } or {}
-    end
-
-    local groups = {}
+    local honor = DB().honorBankTabSettings
+    local groups, one = {}, {}
     local order, byFlags = {}, {}
-    for _, t in ipairs(tabs) do
-        if t.depositFlags == false then
+    for _, t in ipairs(FetchBankTabs(bankType)) do
+        local family = BagFamily(t.bagID)
+        if honor and TabIsIgnored(t.depositFlags) then
+            -- left alone
+        elseif family ~= 0 then
+            -- WoW Forever: sort special bags in a bank bag slot on its own
+            groups[#groups + 1] = { t.bagID, family = family, restricted = true }
+        elseif not honor then
+            one[#one + 1] = t.bagID
+        elseif t.depositFlags == false then
             groups[#groups + 1] = { t.bagID }
-        elseif not TabIsIgnored(t.depositFlags) then
+        else
             local list = byFlags[t.depositFlags]
             if not list then
                 list = {}
@@ -1163,6 +1164,7 @@ local function BuildBankGroups(bankType)
             list[#list + 1] = t.bagID
         end
     end
+    if #one > 0 then groups[#groups + 1] = one end
     for _, flags in ipairs(order) do groups[#groups + 1] = byFlags[flags] end
     return groups
 end
